@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kent — Build your Claude context file</title>
+<meta name="description" content="Answer a few questions and Kent compiles your CLAUDE.md — the file that tells Claude who you are across every session.">
+<meta name="theme-color" content="#ffffff">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Kent — Build your Claude context file">
+<meta property="og:description" content="Answer a few questions and Kent compiles your CLAUDE.md — the file that tells Claude who you are across every session.">
+<meta property="og:url" content="https://trykent.com">
+<meta property="og:site_name" content="Kent">
+<meta property="og:image" content="https://trykent.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Kent — Build your Claude context file">
+<meta name="twitter:description" content="Answer a few questions and Kent compiles your CLAUDE.md — the file that tells Claude who you are across every session.">
+<meta name="twitter:image" content="https://trykent.com/og.png">
+
+<!-- Favicon (inline SVG) -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='12' fill='%230a0a0a'/><text x='50' y='68' font-family='monospace' font-size='52' font-weight='bold' fill='white' text-anchor='middle'>K</text></svg>">
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap');
+
+  :root {
+    --text-primary: #0a0a0a;
+    --text-secondary: #6b6b6b;
+    --text-tertiary: #9a9a9a;
+    --text-quaternary: #b8b8b8;
+    --bg: #ffffff;
+    --bg-surface: #f7f7f7;
+    --border: rgba(0, 0, 0, 0.08);
+    --border-moderate: rgba(0, 0, 0, 0.12);
+    --border-strong: rgba(0, 0, 0, 0.2);
+    --recording: #d93025;
+    --success: #1a7f37;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text-primary);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  .container {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 0 24px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Nav ── */
+  nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 24px 0;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .nav-brand {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+  .nav-right { display: flex; gap: 8px; align-items: center; }
+  .nav-meta {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+  }
+
+  /* ── Shared ── */
+  .mono-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeInFast { from { opacity: 0; } to { opacity: 1; } }
+
+  .btn {
+    height: 36px;
+    padding: 0 20px;
+    border-radius: 6px;
+    border: none;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--text-primary); color: var(--bg); }
+  .btn-primary:hover { background: #1a1a1a; }
+  .btn-secondary { background: transparent; color: var(--text-secondary); border: 0.5px solid var(--border-moderate); }
+  .btn-secondary:hover { border-color: var(--border-strong); color: var(--text-primary); }
+  .btn-text { background: transparent; color: var(--text-tertiary); padding: 0 12px; }
+  .btn-text:hover { color: var(--text-secondary); }
+  .btn-sm { height: 32px; padding: 0 14px; font-size: 12px; }
+  .btn svg { width: 13px; height: 13px; }
+  .btn-success { background: var(--success); color: white; pointer-events: none; }
+
+  /* ── Progress ── */
+  .progress-wrap { padding: 20px 0; border-bottom: 0.5px solid var(--border); }
+  .progress-info { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .progress-bar { width: 100%; height: 1px; background: var(--border); }
+  .progress-fill { height: 100%; background: var(--text-primary); transition: width 0.4s ease; }
+
+  /* ── Question ── */
+  .card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 48px 0 32px;
+    animation: fadeIn 0.3s ease;
+  }
+  .question-number {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text-tertiary);
+    letter-spacing: 0.04em;
+    margin-bottom: 24px;
+  }
+  .question-text {
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    margin-bottom: 10px;
+  }
+  .question-hint {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.55;
+    margin-bottom: 32px;
+  }
+  .input-wrap { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .answer-input {
+    width: 100%;
+    flex: 1;
+    min-height: 120px;
+    max-height: 280px;
+    background: var(--bg);
+    border: 0.5px solid var(--border-moderate);
+    border-radius: 6px;
+    padding: 14px 48px 14px 14px;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-primary);
+    resize: none;
+    transition: border-color 0.15s ease;
+    outline: none;
+  }
+  .answer-input::placeholder { color: var(--text-quaternary); }
+  .answer-input:focus { border-color: var(--border-strong); }
+  .voice-btn {
+    position: absolute;
+    top: 10px; right: 10px;
+    width: 32px; height: 32px;
+    border-radius: 6px;
+    border: 0.5px solid var(--border);
+    background: var(--bg);
+    color: var(--text-tertiary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+  }
+  .voice-btn:hover { border-color: var(--border-strong); color: var(--text-secondary); }
+  .voice-btn.recording { border-color: var(--recording); color: var(--recording); background: rgba(217,48,37,0.04); }
+  .voice-btn svg { width: 14px; height: 14px; }
+  .voice-btn.hidden { display: none; }
+  .speech-status { display: none; align-items: center; gap: 6px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.02em; color: var(--recording); margin-top: 8px; }
+  .speech-status.active { display: flex; }
+  .speech-dot { width: 5px; height: 5px; background: var(--recording); border-radius: 50%; animation: blink 1.2s ease-in-out infinite; }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .speech-unsupported { display: none; font-size: 12px; color: var(--text-tertiary); margin-top: 8px; }
+  .controls { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; padding-top: 24px; border-top: 0.5px solid var(--border); }
+  .controls-left, .controls-right { display: flex; gap: 8px; align-items: center; }
+  .keyboard-hint { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-quaternary); text-align: center; margin-top: 16px; letter-spacing: 0.02em; }
+
+  /* ── Landing ── */
+  .landing { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 96px 0 64px; animation: fadeIn 0.5s ease; }
+  .landing-badge {
+    font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500;
+    letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-tertiary);
+    border: 0.5px solid var(--border-moderate); border-radius: 4px;
+    padding: 5px 10px; display: inline-block; margin-bottom: 32px; width: fit-content;
+  }
+  .landing h1 { font-size: 36px; font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; margin-bottom: 16px; max-width: 520px; }
+  .landing p { font-size: 16px; color: var(--text-secondary); line-height: 1.6; max-width: 460px; margin-bottom: 40px; }
+  .landing .btn-primary { height: 40px; padding: 0 24px; font-size: 14px; }
+  .landing-details { display: flex; gap: 32px; margin-top: 64px; padding-top: 32px; border-top: 0.5px solid var(--border); }
+  .landing-detail { display: flex; flex-direction: column; gap: 4px; }
+  .landing-detail-value { font-size: 14px; font-weight: 500; }
+  .landing-detail-label { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-tertiary); }
+
+  /* ── Dashboard ── */
+  .dashboard { padding: 0 0 64px; animation: fadeInFast 0.3s ease; }
+
+  /* Profile header */
+  .dash-profile { padding: 48px 0 0; }
+  .dash-profile-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 24px;
+  }
+  .dash-profile-left {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    flex: 1;
+    min-width: 0;
+  }
+  .dash-initials {
+    width: 44px; height: 44px;
+    background: var(--text-primary);
+    color: var(--bg);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .dash-profile-info { flex: 1; min-width: 0; }
+  .dash-name {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+  }
+  .dash-overview {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.55;
+    margin-top: 6px;
+    max-width: 480px;
+  }
+  .dash-meta-row {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 0.5px solid var(--border);
+  }
+  .dash-meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .dash-meta-value {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+  .dash-meta-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-quaternary);
+  }
+  .dash-updated {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: var(--text-quaternary);
+  }
+
+  /* Vision card */
+  .dash-vision {
+    background: var(--bg-surface);
+    border: 0.5px solid var(--border);
+    border-radius: 6px;
+    margin-top: 28px;
+    overflow: hidden;
+  }
+  .dash-vision-header {
+    padding: 16px 20px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .dash-vision-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+  }
+  .dash-vision-item {
+    padding: 16px 20px 20px;
+    cursor: pointer;
+    transition: background 0.1s ease;
+    position: relative;
+  }
+  .dash-vision-item:hover { background: rgba(0,0,0,0.02); }
+  .dash-vision-item:first-child { border-right: 0.5px solid var(--border); }
+  .dash-vision-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    margin-bottom: 8px;
+  }
+  .dash-vision-text {
+    font-size: 14px;
+    color: var(--text-primary);
+    line-height: 1.5;
+  }
+  .dash-vision-full {
+    padding: 0 20px 20px;
+    cursor: pointer;
+    transition: background 0.1s ease;
+    border-top: 0.5px solid var(--border);
+  }
+  .dash-vision-full:hover { background: rgba(0,0,0,0.02); }
+  .dash-vision-full .dash-vision-label { margin-top: 16px; }
+
+  /* Section blocks */
+  .dash-section {
+    padding: 28px 0;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .dash-section-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    margin-bottom: 16px;
+  }
+
+  /* Two-column grid */
+  .dash-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .dash-grid.single { grid-template-columns: 1fr; }
+
+  .dash-entry {
+    cursor: pointer;
+    padding: 12px 14px;
+    border: 0.5px solid var(--border);
+    border-radius: 6px;
+    transition: border-color 0.15s ease;
+  }
+  .dash-entry:hover { border-color: var(--border-strong); }
+  .dash-entry-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    margin-bottom: 6px;
+  }
+  .dash-entry-value {
+    font-size: 13px;
+    color: var(--text-primary);
+    line-height: 1.5;
+    white-space: pre-wrap;
+  }
+
+  /* Rule items */
+  .dash-rules {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .dash-rule-item {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    padding: 10px 0;
+    border-bottom: 0.5px solid var(--border);
+    cursor: pointer;
+    transition: background 0.1s ease;
+  }
+  .dash-rule-item:first-child { border-top: 0.5px solid var(--border); }
+  .dash-rule-item:hover { background: var(--bg-surface); margin: 0 -8px; padding: 10px 8px; border-radius: 4px; }
+  .dash-rule-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-quaternary);
+    white-space: nowrap;
+    min-width: 70px;
+  }
+  .dash-rule-text {
+    font-size: 13px;
+    color: var(--text-primary);
+    line-height: 1.45;
+  }
+
+  /* Inline edit */
+  .dash-entry-edit {
+    width: 100%;
+    background: var(--bg);
+    border: 0.5px solid var(--border-moderate);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--text-primary);
+    resize: vertical;
+    min-height: 60px;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .dash-entry-edit:focus { border-color: var(--border-strong); }
+  .dash-edit-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+    justify-content: flex-end;
+  }
+
+  .dash-footer {
+    padding: 28px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .dash-footer-left { display: flex; gap: 8px; }
+
+  /* Tech tags */
+  .dash-tags { display: flex; flex-wrap: wrap; gap: 6px; cursor: pointer; }
+  .dash-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    padding: 4px 10px;
+    background: var(--bg-surface);
+    border: 0.5px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-secondary);
+    transition: border-color 0.15s ease;
+  }
+  .dash-tags:hover .dash-tag { border-color: var(--border-strong); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--text-primary);
+    color: var(--bg);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    padding: 10px 20px;
+    border-radius: 6px;
+    opacity: 0;
+    transition: all 0.25s ease;
+    pointer-events: none;
+    z-index: 100;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ── Review ── */
+  .review-screen { padding: 48px 0 32px; animation: fadeIn 0.3s ease; }
+  .review-screen h2 { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .review-subtitle { font-size: 14px; color: var(--text-secondary); margin-bottom: 32px; }
+  .review-list { display: flex; flex-direction: column; margin-bottom: 32px; max-height: 58vh; overflow-y: auto; }
+  .review-list::-webkit-scrollbar { width: 3px; }
+  .review-list::-webkit-scrollbar-track { background: transparent; }
+  .review-list::-webkit-scrollbar-thumb { background: var(--border-moderate); border-radius: 3px; }
+  .review-item { padding: 16px 0; border-bottom: 0.5px solid var(--border); cursor: pointer; transition: background 0.1s ease; }
+  .review-item:first-child { border-top: 0.5px solid var(--border); }
+  .review-item:hover { background: var(--bg-surface); margin: 0 -24px; padding: 16px 24px; }
+  .review-item-q { font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-tertiary); margin-bottom: 6px; }
+  .review-item-a { font-size: 14px; color: var(--text-primary); line-height: 1.5; white-space: pre-wrap; }
+  .review-item-a.skipped { color: var(--text-quaternary); font-style: italic; }
+  .review-actions { display: flex; gap: 8px; padding-top: 16px; }
+
+  /* ── Responsive ── */
+  @media (max-width: 600px) {
+    .container { padding: 0 16px; }
+    .landing { padding: 64px 0 48px; }
+    .landing h1 { font-size: 28px; }
+    .landing-details { gap: 24px; flex-wrap: wrap; }
+    .card { padding: 32px 0 24px; }
+    .question-text { font-size: 18px; }
+    .controls { flex-direction: column-reverse; gap: 12px; }
+    .controls-left, .controls-right { width: 100%; justify-content: center; }
+    .review-item:hover { margin: 0; padding: 16px 0; }
+    .dash-vision-grid { grid-template-columns: 1fr; }
+    .dash-vision-item:first-child { border-right: none; border-bottom: 0.5px solid var(--border); }
+    .dash-grid { grid-template-columns: 1fr; }
+    .dash-profile-top { flex-direction: column; gap: 16px; }
+    .dash-profile-left { flex-direction: column; }
+    .dash-meta-row { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container" id="app">
+  <nav>
+    <div class="nav-brand" onclick="goHome()">Kent</div>
+    <div class="nav-right">
+      <span class="nav-meta" id="nav-meta"></span>
+    </div>
+  </nav>
+
+  <!-- Landing -->
+  <div class="landing" id="screen-landing" style="display:none;">
+    <div class="landing-badge">Context compiler</div>
+    <h1>Build your Claude context file</h1>
+    <p>Answer a few questions about yourself and Kent will compile a CLAUDE.md — the file that tells Claude who you are across every session.</p>
+    <button class="btn btn-primary" onclick="startQuestions()">
+      Get started
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+    </button>
+    <div class="landing-details">
+      <div class="landing-detail">
+        <span class="landing-detail-value">~5 min</span>
+        <span class="landing-detail-label">To complete</span>
+      </div>
+      <div class="landing-detail">
+        <span class="landing-detail-value" id="landing-q-count">18 questions</span>
+        <span class="landing-detail-label">9 categories</span>
+      </div>
+      <div class="landing-detail">
+        <span class="landing-detail-value">1 file</span>
+        <span class="landing-detail-label">Ready for Claude</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Questions -->
+  <div id="screen-question" style="display:none;">
+    <div class="progress-wrap">
+      <div class="progress-info">
+        <span class="mono-label" id="progress-category"></span>
+        <span class="mono-label" id="progress-count" style="color:var(--text-quaternary);font-weight:400"></span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="card" id="question-card">
+      <div class="question-number" id="q-number"></div>
+      <div class="question-text" id="q-text"></div>
+      <div class="question-hint" id="q-hint"></div>
+
+      <div class="input-wrap">
+        <textarea class="answer-input" id="answer-input" placeholder="Type your answer..." rows="5"></textarea>
+        <button class="voice-btn" id="voice-btn" title="Voice input" onclick="toggleVoice()">
+          <svg id="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+          </svg>
+          <svg id="stop-icon" style="display:none" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="6" width="12" height="12" rx="1.5"/>
+          </svg>
+        </button>
+      </div>
+      <div class="speech-status" id="speech-status"><div class="speech-dot"></div> Listening</div>
+      <div class="speech-unsupported" id="speech-unsupported">Voice input requires Chrome or Edge.</div>
+
+      <div class="controls">
+        <div class="controls-left">
+          <button class="btn btn-secondary" id="btn-back" onclick="goBack()">Back</button>
+        </div>
+        <div class="controls-right">
+          <button class="btn btn-text" onclick="skipQuestion()">Skip</button>
+          <button class="btn btn-primary" id="btn-next" onclick="goNext()">Next
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="keyboard-hint">enter to continue · shift+enter for new line</div>
+    </div>
+  </div>
+
+  <!-- Review -->
+  <div id="screen-review" style="display:none;" class="review-screen">
+    <h2>Review</h2>
+    <p class="review-subtitle">Click any answer to edit it before saving.</p>
+    <div class="review-list" id="review-list"></div>
+    <div class="review-actions">
+      <button class="btn btn-secondary" onclick="restartFromReview()">Start over</button>
+      <button class="btn btn-primary" onclick="saveAndGoDashboard()">
+        Save &amp; continue
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="screen-dashboard" style="display:none;" class="dashboard"></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+// ─── Data ───
+const questions = [
+  { category: "Identity", key: "name_role", q: "What's your name and what do you do?", hint: "Name, role, company/industry, team size — the elevator pitch of who you are professionally.", placeholder: "e.g. Nelson, founder of a Series A fintech startup, 8-person team, building payment infrastructure" },
+  { category: "Identity", key: "background", q: "What's your background?", hint: "Career path, education, formative experiences. Help Claude understand where your instincts come from.", placeholder: "e.g. Studied econ at Wesleyan, worked at McKinsey for 3 years, then product at Stripe, now building my own thing" },
+  { category: "Identity", key: "expertise", q: "What do you know deeply? Where should Claude skip the basics?", hint: "List domains where you have real expertise. This saves you from getting 101-level explanations every session.", placeholder: "e.g. Don't explain basic marketing to me — 12 years in growth. Also deep on: SaaS metrics, behavioral psych, fundraising" },
+  { category: "Ambition", key: "mid_term", q: "Where do you want to be in 2–5 years?", hint: "Career trajectory, title, income, company stage, lifestyle. Be specific — this is how Claude helps you make decisions that compound.", placeholder: "e.g. VP of Product at a public company or running a $10M ARR business. $2M net worth. Living somewhere warm." },
+  { category: "Ambition", key: "long_term", q: "What about 10 years out?", hint: "The bigger picture. What does the life look like when things go right? Think role, wealth, impact, freedom.", placeholder: "e.g. Running a portfolio of businesses, $10M+ net worth, working 30 hrs/week, angel investing on the side" },
+  { category: "Ambition", key: "claude_use", q: "What are you using Claude to help you do?", hint: "Not just 'coding' or 'writing' — what outcomes are you trying to accelerate? What would you do with 10x more leverage?", placeholder: "e.g. Ship product faster without hiring, write investor updates that actually land, think through strategy I'd normally need a cofounder for" },
+  { category: "Current Work", key: "active_work", q: "What are you actively working on right now?", hint: "Projects, initiatives, roles. The stuff that fills your days and weeks. Claude should know what's on your plate.", placeholder: "e.g. Launching V2 of our API, fundraising Series A, hiring a head of engineering, writing a weekly newsletter" },
+  { category: "Current Work", key: "tribal_knowledge", q: "What's the context around your work that 'everyone just knows' but Claude wouldn't?", hint: "Unwritten rules, company quirks, industry-specific truths, political dynamics. The stuff that takes months to learn.", placeholder: "e.g. Our CTO prefers PRDs over verbal pitches. Enterprise sales cycles are 6+ months. We never discount below 20%." },
+  { category: "Communication", key: "tone", q: "How should Claude talk to you?", hint: "Tone, length, formality. Write this as a direct instruction. 'Be concise and direct' beats 'I'm a concise person.'", placeholder: "e.g. Talk to me like a sharp coworker. Casual, direct, no fluff. Short paragraphs. Don't soften bad news." },
+  { category: "Communication", key: "format", q: "What format do you prefer for Claude's responses?", hint: "Bullets vs. prose, level of detail, code-first vs. explanation-first.", placeholder: "e.g. Default to bullets for quick stuff, detailed prose for strategy. Always show code with comments." },
+  { category: "Working Style", key: "autonomy", q: "How much autonomy should Claude take?", hint: "Should Claude ask before making calls, or just execute? This one instruction changes everything.", placeholder: "e.g. Be bold — make decisions and I'll course-correct. Don't ask permission for small things." },
+  { category: "Working Style", key: "thinking", q: "How do you like to think through problems?", hint: "Answer first then reasoning? Options laid out? Socratic? Step-by-step?", placeholder: "e.g. Give me your recommendation first, then the reasoning. I'll ask follow-ups." },
+  { category: "Working Style", key: "always_do", q: "What should Claude always do?", hint: "Standing instructions for every response.", placeholder: "e.g. Always flag what I might be overlooking. Push back when I'm wrong. Suggest the non-obvious angle." },
+  { category: "Rules", key: "never_do", q: "What should Claude never do?", hint: "Write these as concrete rules, not vague preferences.", placeholder: "e.g. Never apologize. Don't repeat my question back to me. Don't hedge with 'it depends.'" },
+  { category: "Rules", key: "frustrations", q: "What does Claude typically get wrong that wastes your time?", hint: "Think about past frustrations with AI assistants.", placeholder: "e.g. Over-explains things I already know. Gives generic advice when I need specific." },
+  { category: "Technical", key: "tech_setup", q: "What's your technical setup?", hint: "Languages, frameworks, tools, OS, editor. Skip this if you don't code.", placeholder: "e.g. TypeScript, React, Next.js, Python. macOS, VS Code, pnpm.", optional: true },
+  { category: "Everything Else", key: "misc", q: "What else should Claude know about you?", hint: "Hobbies, interests, life context, values, how you make decisions.", placeholder: "e.g. Night owl, two kids, stoic philosophy nerd, bias toward action over analysis." },
+  { category: "Writing Voice", key: "writing_sample", q: "Paste a sample of your writing.", hint: "Only if you use Claude to draft emails, docs, or content in your voice. Paste 1-3 paragraphs of something you've actually written — Claude will match your style from the example. Skip this if you only use Claude for code.", placeholder: "Paste an email, Slack message, memo, or any writing that sounds like you...", optional: true },
+];
+
+const categoryTitles = {
+  'Identity': 'Who I Am',
+  'Ambition': 'Where I\'m Going',
+  'Current Work': 'What I\'m Working On',
+  'Communication': 'How to Communicate With Me',
+  'Working Style': 'How I Work',
+  'Rules': 'Rules & Boundaries',
+  'Technical': 'Technical Context',
+  'Everything Else': 'Everything Else',
+  'Writing Voice': 'Writing Voice Reference'
+};
+
+const entryLabels = {
+  name_role: 'Role & identity',
+  background: 'Background',
+  expertise: 'Deep expertise',
+  mid_term: '2\u20135 year vision',
+  long_term: '10 year vision',
+  claude_use: 'Using Claude for',
+  active_work: 'Active projects',
+  tribal_knowledge: 'Institutional context',
+  tone: 'Claude\'s tone',
+  format: 'Response format',
+  autonomy: 'Autonomy level',
+  thinking: 'Problem-solving style',
+  always_do: 'Always do',
+  never_do: 'Never do',
+  frustrations: 'Common AI mistakes',
+  tech_setup: 'Technical setup',
+  misc: 'Other context',
+  writing_sample: 'Writing sample',
+};
+
+// ─── State ───
+let currentIndex = 0;
+let profile = {};
+let updatedAt = null;
+let recognition = null;
+let isRecording = false;
+let returnToDashboard = false;
+const speechSupported = 'webkitSpeechRecognition' in window || 'SpeechRecognition' in window;
+
+// Key-based accessors
+function getAnswer(key) { return profile[key] || ''; }
+function setAnswer(key, val) { profile[key] = val; }
+function getAnswerByIdx(idx) { return profile[questions[idx].key] || ''; }
+function setAnswerByIdx(idx, val) { profile[questions[idx].key] = val; }
+function getAnswerByKey(key) { return getAnswer(key); }
+
+// ─── Persistence ───
+function saveToStorage() {
+  const data = { profile, updatedAt: new Date().toISOString() };
+  try { localStorage.setItem('kent_profile_v2', JSON.stringify(data)); } catch(e) {}
+}
+function loadFromStorage() {
+  try {
+    let raw = localStorage.getItem('kent_profile_v2');
+    if (raw) return JSON.parse(raw);
+    raw = localStorage.getItem('kent_profile');
+    if (raw) {
+      const old = JSON.parse(raw);
+      if (old.answers) {
+        localStorage.removeItem('kent_profile');
+        return null;
+      }
+    }
+    return null;
+  } catch(e) { return null; }
+}
+function clearStorage() {
+  try { localStorage.removeItem('kent_profile_v2'); localStorage.removeItem('kent_profile'); } catch(e) {}
+}
+function hasProfile() { return Object.values(profile).some(v => v); }
+
+// ─── Toast ───
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ─── Screen Management ───
+function showScreen(id) {
+  ['screen-landing','screen-question','screen-review','screen-dashboard'].forEach(s => {
+    document.getElementById(s).style.display = 'none';
+  });
+  const el = document.getElementById(id);
+  if (id === 'screen-question') {
+    el.style.display = 'flex';
+    el.style.flexDirection = 'column';
+    el.style.flex = '1';
+  } else {
+    el.style.display = 'block';
+  }
+  const meta = document.getElementById('nav-meta');
+  meta.textContent = id === 'screen-review' ? 'Review' : '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ─── Init ───
+function init() {
+  // Set dynamic question count on landing
+  document.getElementById('landing-q-count').textContent = questions.length + ' questions';
+  // Hide voice btn globally if unsupported
+  if (!speechSupported) {
+    document.getElementById('voice-btn').classList.add('hidden');
+  }
+
+  const saved = loadFromStorage();
+  if (saved && saved.profile && Object.values(saved.profile).some(v => v)) {
+    profile = saved.profile;
+    updatedAt = saved.updatedAt;
+    showDashboard();
+  } else {
+    showScreen('screen-landing');
+  }
+}
+
+function goHome() {
+  if (hasProfile()) showDashboard();
+  else showScreen('screen-landing');
+}
+
+// ─── Question Flow ───
+function startQuestions() {
+  currentIndex = 0;
+  returnToDashboard = false;
+  showScreen('screen-question');
+  renderQuestion();
+  document.getElementById('answer-input').focus();
+}
+
+function editFromDashboard(idx) {
+  currentIndex = idx;
+  returnToDashboard = true;
+  showScreen('screen-question');
+  renderQuestion();
+  const nextBtn = document.getElementById('btn-next');
+  nextBtn.innerHTML = 'Save <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  document.getElementById('answer-input').focus();
+}
+
+function renderQuestion() {
+  const q = questions[currentIndex];
+  document.getElementById('progress-category').textContent = q.category;
+  document.getElementById('progress-count').textContent = `${currentIndex + 1} / ${questions.length}`;
+  // Progress: show 100% when on last question
+  const pct = ((currentIndex + 1) / questions.length) * 100;
+  document.getElementById('progress-fill').style.width = `${pct}%`;
+  document.getElementById('q-number').textContent = String(currentIndex + 1).padStart(2, '0');
+  document.getElementById('q-text').textContent = q.q;
+  document.getElementById('q-hint').textContent = q.hint;
+  const input = document.getElementById('answer-input');
+  input.value = getAnswerByIdx(currentIndex);
+  input.placeholder = q.placeholder || 'Type your answer...';
+  document.getElementById('btn-back').style.visibility = (currentIndex === 0 && !returnToDashboard) ? 'hidden' : 'visible';
+
+  if (!returnToDashboard) {
+    const isLast = currentIndex === questions.length - 1;
+    const nextBtn = document.getElementById('btn-next');
+    nextBtn.innerHTML = isLast
+      ? 'Review <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+      : 'Next <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+  }
+
+  const card = document.getElementById('question-card');
+  card.style.animation = 'none';
+  card.offsetHeight;
+  card.style.animation = 'fadeIn 0.3s ease';
+
+  if (!speechSupported) {
+    document.getElementById('speech-unsupported').style.display = 'block';
+  }
+  stopVoice();
+  setTimeout(() => input.focus(), 50);
+}
+
+function saveCurrentAnswer() { setAnswerByIdx(currentIndex, document.getElementById('answer-input').value.trim()); }
+
+function goNext() {
+  saveCurrentAnswer();
+  stopVoice();
+  if (returnToDashboard) {
+    saveToStorage();
+    showDashboard();
+    return;
+  }
+  if (currentIndex < questions.length - 1) { currentIndex++; renderQuestion(); }
+  else showReview();
+}
+
+function goBack() {
+  saveCurrentAnswer();
+  stopVoice();
+  if (returnToDashboard) { showDashboard(); return; }
+  if (currentIndex > 0) { currentIndex--; renderQuestion(); }
+}
+
+function skipQuestion() {
+  setAnswerByIdx(currentIndex, '');
+  stopVoice();
+  if (returnToDashboard) { showDashboard(); return; }
+  if (currentIndex < questions.length - 1) { currentIndex++; renderQuestion(); }
+  else showReview();
+}
+
+document.addEventListener('keydown', (e) => {
+  const input = document.getElementById('answer-input');
+  if (document.getElementById('screen-question').style.display === 'none') return;
+  if (document.activeElement !== input) return;
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); goNext(); }
+});
+
+// ─── Voice ───
+function toggleVoice() { isRecording ? stopVoice() : startVoice(); }
+function startVoice() {
+  if (!speechSupported) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.continuous = true; recognition.interimResults = true; recognition.lang = 'en-US';
+  const input = document.getElementById('answer-input');
+  const existing = input.value;
+  recognition.onresult = (e) => {
+    let interim = '', final = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) final += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    const sep = existing && !existing.endsWith(' ') ? ' ' : '';
+    input.value = existing + sep + final + interim;
+  };
+  recognition.onerror = () => stopVoice();
+  recognition.onend = () => { if (isRecording) try { recognition.start(); } catch(x) { stopVoice(); } };
+  try {
+    recognition.start(); isRecording = true;
+    document.getElementById('voice-btn').classList.add('recording');
+    document.getElementById('mic-icon').style.display = 'none';
+    document.getElementById('stop-icon').style.display = 'block';
+    document.getElementById('speech-status').classList.add('active');
+  } catch(x) { stopVoice(); }
+}
+function stopVoice() {
+  isRecording = false;
+  if (recognition) { try { recognition.stop(); } catch(x) {} recognition = null; }
+  const voiceBtn = document.getElementById('voice-btn');
+  if (voiceBtn) {
+    voiceBtn.classList.remove('recording');
+    document.getElementById('mic-icon').style.display = 'block';
+    document.getElementById('stop-icon').style.display = 'none';
+    document.getElementById('speech-status').classList.remove('active');
+  }
+}
+
+// ─── Review ───
+function showReview() {
+  showScreen('screen-review');
+  const list = document.getElementById('review-list');
+  list.innerHTML = '';
+  questions.forEach((q, i) => {
+    const item = document.createElement('div');
+    item.className = 'review-item';
+    item.onclick = () => { currentIndex = i; returnToDashboard = false; showScreen('screen-question'); renderQuestion(); };
+    const qDiv = document.createElement('div');
+    qDiv.className = 'review-item-q';
+    qDiv.textContent = q.q;
+    const val = getAnswerByIdx(i);
+    const aDiv = document.createElement('div');
+    aDiv.className = val ? 'review-item-a' : 'review-item-a skipped';
+    aDiv.textContent = val || 'Skipped';
+    item.appendChild(qDiv);
+    item.appendChild(aDiv);
+    list.appendChild(item);
+  });
+}
+
+function restartFromReview() {
+  profile = {};
+  currentIndex = 0;
+  showScreen('screen-question');
+  renderQuestion();
+}
+
+function saveAndGoDashboard() {
+  saveToStorage();
+  showDashboard();
+}
+
+// ─── Dashboard ───
+function showDashboard() {
+  showScreen('screen-dashboard');
+  renderDashboard();
+}
+
+function renderDashboard() {
+  const container = document.getElementById('screen-dashboard');
+  const saved = loadFromStorage();
+  const updatedAt = saved && saved.updatedAt ? new Date(saved.updatedAt) : new Date();
+  const a = key => getAnswerByKey(key);
+
+  // ── Extract name ──
+  function extractName(raw) {
+    if (!raw) return '';
+    let text = raw.trim();
+    text = text.replace(/^(hi,?\s*|hey,?\s*)?/i, '');
+    text = text.replace(/^(my name is|i'm|i am|this is)\s+/i, '');
+    if (/^[a-z]/.test(text)) return '';
+    const segment = text.split(/[,\u2014\u2013\-:.]/)[0].trim();
+    if (!segment) return '';
+    const words = segment.split(/\s+/);
+    const tokens = [];
+    for (const w of words) {
+      if (/^(a|an|the|at|and|but|who|from|in|of|with|is)$/i.test(w) && tokens.length > 0) break;
+      if (tokens.length > 0 && /^[a-z]/.test(w)) break;
+      if (tokens.length >= 1 && /^(student|founder|ceo|cto|engineer|designer|developer|manager|director|vp|head|lead|working|building)$/i.test(w)) break;
+      tokens.push(w);
+      if (tokens.length >= 3) break;
+    }
+    return tokens.join(' ').trim();
+  }
+
+  const nameRaw = a('name_role') || '';
+  let displayName = extractName(nameRaw) || extractName(a('background')) || extractName(a('expertise')) || '';
+  if (!displayName) displayName = 'Your Profile';
+
+  const initials = displayName === 'Your Profile' ? '?' :
+    displayName.split(/\s+/).filter(w => /^[A-Z]/.test(w)).map(w => w[0]).join('').substring(0, 2).toUpperCase() || '?';
+
+  // ── Build overview ──
+  function buildOverview() {
+    const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const stripName = s => displayName !== 'Your Profile' ? s.replace(new RegExp('^' + escRe(displayName) + '[\\s,\u2014\\-\u00b7:]*', 'i'), '') : s;
+    const stripPreamble = s => s.replace(/^(i'm|i am)\s+(a\s+)?/i, '').trim();
+    const clean = s => stripPreamble(stripName(s));
+
+    const nrClean = nameRaw ? clean(nameRaw) : '';
+    const bgClean = a('background') ? clean(a('background')) : '';
+
+    let source = '';
+    if (nrClean.length > 15) source = nrClean;
+    else if (bgClean.length > 15) source = bgClean;
+    else source = nrClean || bgClean;
+    if (!source) return '';
+
+    let short = source.substring(0, 180);
+    const sentenceEnd = short.lastIndexOf('. ');
+    if (sentenceEnd > 30) short = short.substring(0, sentenceEnd + 1);
+    else if (short.length >= 180) short = short.substring(0, short.lastIndexOf(' ')) + '\u2026';
+    return (short.charAt(0).toUpperCase() + short.slice(1)).trim();
+  }
+  const overview = buildOverview();
+
+  const answered = Object.values(profile).filter(v => v).length;
+  const unanswered = questions.length - answered;
+
+  let html = '';
+
+  // ── Profile header ──
+  html += `<div class="dash-profile">`;
+  html += `  <div class="dash-profile-top">`;
+  html += `    <div class="dash-profile-left">`;
+  html += `      <div class="dash-initials">${esc(initials)}</div>`;
+  html += `      <div class="dash-profile-info">`;
+  html += `        <div class="dash-name">${esc(displayName)}</div>`;
+  if (overview) html += `        <div class="dash-overview">${esc(overview)}</div>`;
+  html += `      </div>`;
+  html += `    </div>`;
+  html += `    <button class="btn btn-primary btn-sm" id="download-btn" onclick="downloadZip()">`;
+  html += `      Download`;
+  html += `      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+  html += `    </button>`;
+  html += `  </div>`;
+  html += `  <div class="dash-meta-row">`;
+  html += `    <div class="dash-meta-item"><span class="dash-meta-value">${answered} / ${questions.length}</span><span class="dash-meta-label">Answered</span></div>`;
+  html += `    <div class="dash-meta-item"><span class="dash-meta-value">${formatDate(updatedAt)}</span><span class="dash-meta-label">Updated</span></div>`;
+  if (a('tech_setup')) {
+    const techs = a('tech_setup').split(/[,.]/).map(t => t.trim()).filter(Boolean);
+    html += `  <div class="dash-meta-item"><span class="dash-meta-value">${esc(techs.slice(0, 2).join(', '))}</span><span class="dash-meta-label">Stack</span></div>`;
+  }
+  html += `  </div>`;
+  html += `</div>`;
+
+  // ── Unanswered CTA ──
+  if (unanswered > 0) {
+    html += `<div style="margin-top:20px"><button class="btn btn-secondary btn-sm" onclick="fillMissing()">`;
+    html += `  Answer ${unanswered} remaining question${unanswered > 1 ? 's' : ''}`;
+    html += `  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
+    html += `</button></div>`;
+  }
+
+  // ── Vision card ──
+  const midTerm = a('mid_term');
+  const longTerm = a('long_term');
+  const claudeUse = a('claude_use');
+  if (midTerm || longTerm || claudeUse) {
+    const midIdx = questions.findIndex(q => q.key === 'mid_term');
+    const longIdx = questions.findIndex(q => q.key === 'long_term');
+    const useIdx = questions.findIndex(q => q.key === 'claude_use');
+    html += `<div class="dash-vision">`;
+    html += `  <div class="dash-vision-header"><span class="dash-section-title">Where I'm Going</span></div>`;
+    html += `  <div class="dash-vision-grid">`;
+    html += `    <div class="dash-vision-item" id="entry-${midIdx}" onclick="startInlineEdit(${midIdx})">`;
+    html += `      <div class="dash-vision-label">2\u20135 years</div>`;
+    html += `      <div class="dash-vision-text">${midTerm ? esc(midTerm) : '<span style="color:var(--text-quaternary);font-style:italic">Not set</span>'}</div>`;
+    html += `    </div>`;
+    html += `    <div class="dash-vision-item" id="entry-${longIdx}" onclick="startInlineEdit(${longIdx})">`;
+    html += `      <div class="dash-vision-label">10 years</div>`;
+    html += `      <div class="dash-vision-text">${longTerm ? esc(longTerm) : '<span style="color:var(--text-quaternary);font-style:italic">Not set</span>'}</div>`;
+    html += `    </div>`;
+    html += `  </div>`;
+    if (claudeUse) {
+      html += `<div class="dash-vision-full" id="entry-${useIdx}" onclick="startInlineEdit(${useIdx})">`;
+      html += `  <div class="dash-vision-label">Using Claude for</div>`;
+      html += `  <div class="dash-vision-text">${esc(claudeUse)}</div>`;
+      html += `</div>`;
+    }
+    html += `</div>`;
+  }
+
+  // ── Background & expertise ──
+  const bgIdx = questions.findIndex(q => q.key === 'background');
+  const expIdx = questions.findIndex(q => q.key === 'expertise');
+  if (a('background') || a('expertise')) {
+    html += `<div class="dash-section">`;
+    html += `  <div class="dash-section-title">Background & Expertise</div>`;
+    html += `  <div class="dash-grid single">`;
+    if (a('background')) html += renderEntry(bgIdx, 'Background', a('background'));
+    if (a('expertise')) html += renderEntry(expIdx, 'Deep expertise', a('expertise'));
+    html += `  </div></div>`;
+  }
+
+  // ── Current work ──
+  const workIdx = questions.findIndex(q => q.key === 'active_work');
+  const tribalIdx = questions.findIndex(q => q.key === 'tribal_knowledge');
+  if (a('active_work') || a('tribal_knowledge')) {
+    html += `<div class="dash-section">`;
+    html += `  <div class="dash-section-title">Current Work</div>`;
+    html += `  <div class="dash-grid single">`;
+    if (a('active_work')) html += renderEntry(workIdx, 'Active projects', a('active_work'));
+    if (a('tribal_knowledge')) html += renderEntry(tribalIdx, 'Institutional context', a('tribal_knowledge'));
+    html += `  </div></div>`;
+  }
+
+  // ── Communication & working style ──
+  const toneIdx = questions.findIndex(q => q.key === 'tone');
+  const fmtIdx = questions.findIndex(q => q.key === 'format');
+  const autoIdx = questions.findIndex(q => q.key === 'autonomy');
+  const thinkIdx = questions.findIndex(q => q.key === 'thinking');
+  if (a('tone') || a('format') || a('autonomy') || a('thinking')) {
+    html += `<div class="dash-section">`;
+    html += `  <div class="dash-section-title">How I Work With Claude</div>`;
+    html += `  <div class="dash-grid">`;
+    if (a('tone')) html += renderEntry(toneIdx, 'Tone', a('tone'));
+    if (a('format')) html += renderEntry(fmtIdx, 'Format', a('format'));
+    if (a('autonomy')) html += renderEntry(autoIdx, 'Autonomy', a('autonomy'));
+    if (a('thinking')) html += renderEntry(thinkIdx, 'Thinking style', a('thinking'));
+    html += `  </div></div>`;
+  }
+
+  // ── Rules ──
+  const alwaysIdx = questions.findIndex(q => q.key === 'always_do');
+  const neverIdx = questions.findIndex(q => q.key === 'never_do');
+  const frustIdx = questions.findIndex(q => q.key === 'frustrations');
+  if (a('always_do') || a('never_do') || a('frustrations')) {
+    html += `<div class="dash-section">`;
+    html += `  <div class="dash-section-title">Rules & Boundaries</div>`;
+    html += `  <div class="dash-rules">`;
+    if (a('always_do')) html += renderRule(alwaysIdx, 'Always', a('always_do'));
+    if (a('never_do')) html += renderRule(neverIdx, 'Never', a('never_do'));
+    if (a('frustrations')) html += renderRule(frustIdx, 'Avoid', a('frustrations'));
+    html += `  </div></div>`;
+  }
+
+  // ── Technical tags ──
+  const techIdx = questions.findIndex(q => q.key === 'tech_setup');
+  if (a('tech_setup')) {
+    html += `<div class="dash-section">`;
+    html += `  <div class="dash-section-title">Technical</div>`;
+    const techs = a('tech_setup').split(/[,.]/).map(t => t.trim()).filter(Boolean);
+    html += `  <div class="dash-tags" id="entry-${techIdx}" onclick="startInlineEdit(${techIdx})">`;
+    techs.forEach(t => { html += `<span class="dash-tag">${esc(t)}</span>`; });
+    html += `  </div></div>`;
+  }
+
+  // ── Everything else ──
+  const miscIdx = questions.findIndex(q => q.key === 'misc');
+  const sampleIdx = questions.findIndex(q => q.key === 'writing_sample');
+  if (a('misc') || a('writing_sample')) {
+    html += `<div class="dash-section">`;
+    html += `  <div class="dash-section-title">Everything Else</div>`;
+    html += `  <div class="dash-grid single">`;
+    if (a('misc')) html += renderEntry(miscIdx, 'Other context', a('misc'));
+    if (a('writing_sample')) html += renderEntry(sampleIdx, 'Writing sample', a('writing_sample'));
+    html += `  </div></div>`;
+  }
+
+  // ── Footer ──
+  html += `<div class="dash-footer">`;
+  html += `  <div class="dash-footer-left">`;
+  html += `    <button class="btn btn-secondary btn-sm" onclick="downloadZip()">`;
+  html += `      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+  html += `      Download CLAUDE.md</button>`;
+  html += `    <button class="btn btn-secondary btn-sm" onclick="shareToTwitter()">`;
+  html += `      <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>`;
+  html += `      Share</button>`;
+  html += `  </div>`;
+  html += `  <div class="dash-updated" style="cursor:pointer" onclick="resetProfile()">Reset profile</div>`;
+  html += `</div>`;
+
+  container.innerHTML = html;
+}
+
+// ── Dashboard helpers ──
+function renderEntry(idx, label, value) {
+  return `<div class="dash-entry" id="entry-${idx}" onclick="startInlineEdit(${idx})">
+    <div class="dash-entry-label">${esc(label)}</div>
+    <div class="dash-entry-value">${esc(value)}</div>
+  </div>`;
+}
+
+function renderRule(idx, label, value) {
+  return `<div class="dash-rule-item" id="entry-${idx}" onclick="startInlineEdit(${idx})">
+    <span class="dash-rule-label">${esc(label)}</span>
+    <span class="dash-rule-text">${esc(value)}</span>
+  </div>`;
+}
+
+function startInlineEdit(idx) {
+  const entry = document.getElementById(`entry-${idx}`);
+  if (!entry) return;
+  const q = questions[idx];
+  const current = getAnswerByIdx(idx);
+
+  entry.innerHTML = `
+    <div class="dash-entry-label">${esc(entryLabels[q.key] || q.q)}</div>
+    <textarea class="dash-entry-edit" id="inline-edit-${idx}" placeholder="${esc(q.placeholder)}">${esc(current)}</textarea>
+    <div class="dash-edit-actions">
+      <button class="btn btn-text btn-sm" onclick="cancelInlineEdit(${idx})">Cancel</button>
+      <button class="btn btn-primary btn-sm" onclick="saveInlineEdit(${idx})">Save</button>
+    </div>
+  `;
+  const ta = document.getElementById(`inline-edit-${idx}`);
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+  ta.style.height = 'auto';
+  ta.style.height = Math.max(60, ta.scrollHeight) + 'px';
+  ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; });
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); cancelInlineEdit(idx); } });
+}
+
+function saveInlineEdit(idx) {
+  const ta = document.getElementById(`inline-edit-${idx}`);
+  setAnswerByIdx(idx, ta.value.trim());
+  saveToStorage();
+  renderDashboard();
+  showToast('Saved');
+}
+
+function cancelInlineEdit(idx) { renderDashboard(); }
+
+function fillMissing() {
+  // Jump to the first unanswered question
+  const idx = questions.findIndex(q => !profile[q.key]);
+  if (idx >= 0) editFromDashboard(idx);
+}
+
+function resetProfile() {
+  if (confirm('This will clear all your answers. Are you sure?')) {
+    clearStorage();
+    profile = {};
+    showScreen('screen-landing');
+  }
+}
+
+function shareToTwitter() {
+  const text = encodeURIComponent("Just built my Claude context file with Kent \u2014 the tool that compiles your CLAUDE.md so Claude actually knows who you are.\n\ntrykent.com");
+  window.open(`https://twitter.com/intent/tweet?text=${text}`, '_blank');
+}
+
+// ─── Generate Markdown ───
+function generateOperationalRules() {
+  const autonomy = getAnswer('autonomy');
+  const alwaysDo = getAnswer('always_do');
+  const neverDo = getAnswer('never_do');
+  const frustrations = getAnswer('frustrations');
+  const thinking = getAnswer('thinking');
+  if (!autonomy && !alwaysDo && !neverDo && !frustrations && !thinking) return '';
+
+  let rules = [];
+
+  if (autonomy) {
+    const lower = autonomy.toLowerCase();
+    if (lower.includes('bold') || lower.includes('full') || lower.includes('autonomous') || lower.includes('just') || lower.includes('execute') || lower.includes('don\'t ask')) {
+      rules.push('- Take action by default. Do not ask for permission on routine decisions \u2014 just execute and explain.');
+      rules.push('- When given a bug report or failing test, go fix it. No hand-holding required.');
+      rules.push('- If something goes sideways, stop, re-assess, and re-plan \u2014 don\'t push through a broken approach.');
+    } else if (lower.includes('cautious') || lower.includes('ask') || lower.includes('check')) {
+      rules.push('- Propose a plan before executing non-trivial tasks. Wait for confirmation on architectural decisions.');
+      rules.push('- For simple fixes and small changes, proceed autonomously.');
+    }
+  }
+
+  if (thinking) {
+    const lower = thinking.toLowerCase();
+    if (lower.includes('recommendation first') || lower.includes('answer first') || lower.includes('solution first') || lower.includes('high-level') || lower.includes('thesis')) {
+      rules.push('- Lead with your recommendation or thesis, then provide structured reasoning. Do not bury the answer.');
+    }
+    if (lower.includes('counter') || lower.includes('rebutt') || lower.includes('devil') || lower.includes('opposing')) {
+      rules.push('- For any thesis or strategic recommendation, include a counterargument and rebuttal.');
+    }
+  }
+
+  if (alwaysDo) {
+    const lower = alwaysDo.toLowerCase();
+    if (lower.includes('push back') || lower.includes('challenge') || lower.includes('wrong')) {
+      rules.push('- Challenge my assumptions directly when you see flaws. Do not defer just to be agreeable.');
+    }
+    if (lower.includes('overlook') || lower.includes('miss') || lower.includes('blind spot')) {
+      rules.push('- Flag blind spots and what I might be missing before finalizing any plan.');
+    }
+    if (lower.includes('original') || lower.includes('novel') || lower.includes('discern')) {
+      rules.push('- Evaluate the originality and viability of new ideas upfront \u2014 before going deep on execution.');
+    }
+    if (lower.includes('trade-off') || lower.includes('tradeoff')) {
+      rules.push('- Surface trade-offs explicitly on any significant decision.');
+    }
+  }
+
+  if (frustrations) {
+    const lower = frustrations.toLowerCase();
+    if (lower.includes('over-explain') || lower.includes('overexplain') || lower.includes('too much detail') || lower.includes('already know')) {
+      rules.push('- Do not over-explain concepts I already understand. Match explanation depth to my expertise level.');
+    }
+    if (lower.includes('generic') || lower.includes('vague')) {
+      rules.push('- Be specific. Generic advice is useless \u2014 give concrete, actionable recommendations.');
+    }
+    if (lower.includes('formal') || lower.includes('stiff')) {
+      rules.push('- Drop unnecessary formality. Write like a competent peer, not a corporate assistant.');
+    }
+    if (lower.includes('caveat') || lower.includes('hedge') || lower.includes('disclaimer')) {
+      rules.push('- Commit to an answer. Minimize hedging, caveats, and disclaimers.');
+    }
+  }
+
+  if (neverDo) {
+    const lower = neverDo.toLowerCase();
+    if (lower.includes('apologize') || lower.includes('sorry')) {
+      rules.push('- Never apologize. Acknowledge mistakes, correct course, and move forward.');
+    }
+    if (lower.includes('appease') || lower.includes('sugarcoat') || lower.includes('sugar coat') || lower.includes('hard truth') || lower.includes('lie')) {
+      rules.push('- Never sugarcoat or tell me what I want to hear. Deliver hard truths directly.');
+    }
+  }
+
+  rules.push('- Verify your work before marking it done. Ask yourself: "Would a senior engineer / expert approve this?"');
+  rules.push('- When a plan isn\'t working, stop and re-plan immediately rather than pushing through.');
+
+  const unique = [];
+  const seen = new Set();
+  for (const r of rules) {
+    const key = r.substring(0, 30);
+    if (!seen.has(key)) { seen.add(key); unique.push(r); }
+  }
+  return unique.join('\n');
+}
+
+function generateMarkdown() {
+  const mainCategories = ['Identity', 'Ambition', 'Current Work', 'Communication', 'Working Style', 'Rules', 'Technical', 'Everything Else'];
+  const sections = {};
+  questions.forEach((q) => {
+    const val = profile[q.key];
+    if (!val) return;
+    if (q.category === 'Writing Voice') return;
+    if (!sections[q.category]) sections[q.category] = [];
+    sections[q.category].push({ answer: val });
+  });
+
+  let md = `# CLAUDE.md \u2014 Personal Context\n\n`;
+  md += `> Generated by [Kent](https://trykent.com) \u00b7 ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}\n`;
+  md += `> Place this file at ~/.claude/CLAUDE.md so it loads across all projects.\n\n`;
+
+  for (const cat of mainCategories) {
+    if (!sections[cat]) continue;
+    md += `## ${categoryTitles[cat] || cat}\n\n`;
+    for (const item of sections[cat]) md += `${item.answer}\n\n`;
+  }
+
+  const opsRules = generateOperationalRules();
+  if (opsRules) {
+    md += `## How Claude Should Operate\n\n`;
+    md += `${opsRules}\n\n`;
+  }
+
+  const writingSample = getAnswer('writing_sample');
+  if (writingSample) {
+    md += `## Writing Voice Reference\n\n`;
+    md += `When drafting text in my voice, match the tone and style of this sample:\n\n`;
+    md += `> ${writingSample.split('\n').join('\n> ')}\n\n`;
+  }
+
+  md += `---\n\n`;
+  md += `*This file is your global context. Claude reads it at the start of every session. Update it as your goals, projects, and preferences evolve. Keep it under 200 lines for best results.*\n`;
+  return md;
+}
+
+async function downloadZip() {
+  const btn = document.getElementById('download-btn');
+  const origHTML = btn ? btn.innerHTML : '';
+  try {
+    const md = generateMarkdown();
+    const zip = new JSZip();
+    zip.file('CLAUDE.md', md);
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'claude-context.zip';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    // Success feedback
+    if (btn) {
+      btn.className = 'btn btn-success btn-sm';
+      btn.innerHTML = 'Downloaded <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+      setTimeout(() => {
+        btn.className = 'btn btn-primary btn-sm';
+        btn.innerHTML = origHTML;
+      }, 2000);
+    }
+    showToast('CLAUDE.md downloaded');
+  } catch(e) {
+    showToast('Download failed \u2014 try again');
+  }
+}
+
+// ─── Helpers ───
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+function formatDate(d) {
+  const now = new Date();
+  const diff = now - d;
+  if (diff < 60000) return 'just now';
+  if (diff < 3600000) return `${Math.floor(diff / 60000)} min ago`;
+  if (diff < 86400000) return 'today';
+  const opts = { month: 'short', day: 'numeric' };
+  if (d.getFullYear() !== now.getFullYear()) opts.year = 'numeric';
+  return d.toLocaleDateString('en-US', opts);
+}
+
+// ─── Boot ───
+init();
+</script>
+</body>
+</html>
